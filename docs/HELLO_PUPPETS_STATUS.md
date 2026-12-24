@@ -105,15 +105,29 @@ Fixes applied:
 - `csc.rsp` added (`-nowarn:0649,0414,0219,0618,0162,0108,0252,1522,0612`) → **all 2,029 C# compile warnings gone**.
 - Easy Decal shaders rewritten (real vertex-alpha premultiplied decal), OVR MR camera-frame shader fallback fixed (`Alpha-Diffuse` → `Diffuse`), no missing-fallback warnings.
 - Remaining build warnings (135): 127× TMP font asset missing Underline/Ellipsis glyphs (TMP 1.3.0 check, cosmetic), 2× Unity mobile quality hints, 6× `Lighting data asset 'LightingData' is inconsistent …` during asset import.
-- APK written: `C:\boneworks-quest\hellopuppets\build\HelloPuppetsQuest.apk` (526 MB). Not yet installed — Quest battery was dead at 21:22.
+- APK written: `C:\boneworks-quest\hellopuppets\build\HelloPuppetsQuest.apk` (526 MB).
+- **Installed + booted on Quest 3S (21:24, pid 6835)**: no crash, MainMenu up. Screenshot `logs\quest_screen5.png` shows real progress — hall tile floor, red carpet runner, both hands, hanging lamp and neon sign are visible and lit. **Still far darker than PCVR** (walls near-black, full-frame avg rgb 16,10,6 vs PCVR lobby ~80+). Lightmaps now actually load; remaining problem is color-space/decode math, see below.
 
 ### Known remaining issues
-- Every frame on device: `E/Unity: OPENGL NATIVE PLUG-IN ERROR: GL_INVALID_OPERATION: Operation illegal in current state` (`GfxDeviceGLES.cpp Line: 340`) at ~72/s. Rendering works. Ruled out: `TBScreenFade` (disabled after fade), `MirzaPostProcessing` (unreferenced), `ShaderOneManager` (only sets shader globals).
+- Every frame on device (build #12): `E/Unity: OPENGL NATIVE PLUG-IN ERROR: GL_INVALID_OPERATION: Operation illegal in current state` (`GfxDeviceGLES.cpp Line: 340`) at ~72/s. Rendering works. Ruled out: `TBScreenFade` (disabled after fade), `MirzaPostProcessing` (unreferenced), `ShaderOneManager` (only sets shader globals). Candidate fix in build #13: `m_TargetEye: 0` on the render-texture cameras (`TVRenderTextureCamera`, `SunkenPlaceCam`, `CreditsRenderTexture`) — verify in logcat.
 - Startup: `Unable to find libAudioPluginOculusSpatializer` (the arm64 `.so` is in the APK and valid ELF; script uses `[DllImport("AudioPluginOculusSpatializer")]`). Benign so far.
 - `W/Unity: VR rendering requires one of the following device types: (Direct3D11, Direct3D12)` from `OVRManager.InitOVRManager()` — desktop-only warning, harmless.
-- Build-time only: Easy Decal fallback shader `Transparent` missing (not fatal).
+- Build-time only: Easy Decal fallback shader `Transparent` missing (not fatal) — Easy Decal shaders rewritten with real vertex-alpha premultiplied blending, warning gone in build #13.
 
 ### Tooling added
 - `C:\boneworks-quest\tools\yt-dlp.exe`, `C:\boneworks-quest\tools\ffmpeg\bin\ffmpeg.exe` (reference video frame grabs in `C:\boneworks-quest\logs\ga_hello_puppets`).
 - `C:\boneworks-quest\scripts\fix_lightmaps.ps1`, `dump_scene_hierarchy.ps1`; Editor-only `Assets\Editor\ShaderCheck.cs`.
 - AssetStudioModCLI works at `C:\boneworks-quest\tools\AssetStudioModCLI472\AssetStudioModCLI.exe` (.NET Framework build; the net10 one lacks its runtime).
+
+### Build #13 — PCVR-accurate brightness + warnings cleanup (22:31, **Succeeded, errors=0, warnings=3**, 11m59s, APK 686 MB)
+Lighting diagnosis (editor GPU render tests, `Assets\Editor\LightDiagRender.cs`, start pose, same lobby view as PCVR reference frames):
+- Gamma + raw linear lightmap PNGs → avg rgb 19,16,12 (brick 29,21,14) — matches original *desktop* exe spawn corner (16,13,7) but is **2–3× darker** than the PCVR capture (PC29 brick 56,46,33, pillar 56,54,38, floor 33,34,27; avg ~45,37,25).
+- **Linear color space + raw linear lightmap PNGs** → avg **44,37,25**; brick 72,50,31; pillar 83,84,67; floor 47,46,34. This matches the PCVR video, and is now the shipping configuration (`ProjectSettings.asset: m_ActiveColorSpace: 1`).
+- `Custom_Standard_Puppets.shader`: pinned `DecodeLightmap(c) = c.rgb` in the ForwardBase/ForwardAdd passes (under `UnityCG.cginc`) so the mobile dLDR/RGBM keyword paths can never scale/skew the raw linear lightmap data; `comp_dir` PNGs stay raw RGBA data (alpha = directionality, Android format RGBA32, alphaUsage=1). Unused Resources lightmaps untouched.
+- TMP font glyph warnings (127× `Underline/Ellipsis not available in font asset`) eliminated via `m_warningsDisabled: 1` in `Assets\Resources\TMP Settings.asset`.
+- Mobile quality warnings eliminated by adding 4th quality level **AndroidLow** (`pixelLightCount: 1`, `antiAliasing: 0`, matching Low) and setting `m_PerPlatformDefaultQuality: Android: 3`.
+- `LightingData` "inconsistent … files out of … missing" warnings (3 scenes: MainMenu 432, Credits 120, RoscoChase 1288) eliminated by stripping the empty leftover `m_EnlightenSceneMapping` / `m_EnlightenSceneMappingRendererIDs` blocks (no realtime GI; baked lightmaps/probes untouched). Backups: `logs\lightingdata_backup\`.
+- Render-texture cameras (TVRenderTextureCamera in MainMenu/Credits/RileysLab, targetTexture set) patched `m_TargetEye: 3 → 0` to stop stereo eye rendering into the 2D TV render texture — candidate fix for the per-frame `GL_INVALID_OPERATION` (`GfxDeviceGLES.cpp Line: 340`) spam. Device verification pending.
+- **Scene recovery**: a bad PowerShell regex join during the camera patch truncated `Credits.unity` and `RileysLab.unity` to 0 bytes. Recovered from a fresh AssetRipper 2.0 export of the Steam build (`C:\boneworks-quest\ripped\hp_ar_recover`), remapping AssetRipper's regenerated GUIDs to the project's GUIDs by asset path (`scripts\ar_remap_scenes.py`). One unmapped GUID `f5f67c52d1564df4a8936ccd202a3bd8` is Unity's built-in `GraphicRaycaster` (expected).
+- Remaining build report warnings = **3** (2× `Script attached to 'OVRPlatformToolSettings' / 'Enemy Control Track' in scene '' is missing` on imported prefabs, plus one uncounted log-less report warning).
+- APK: `C:\boneworks-quest\hellopuppets\build\HelloPuppetsQuest.apk` (686,534,238 bytes, written 22:31). **Not yet installed** — Quest 3S was not on USB when the build finished.
