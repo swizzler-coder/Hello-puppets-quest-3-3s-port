@@ -28,8 +28,13 @@ Target: Quest 3S (Snapdragon XR2 Gen 2, Android arm64).
   - `C:\boneworks-quest\hellopuppets\Project` — AssetRipper Unity project (moving from D:, canonical rebuild project)
   - `C:\boneworks-quest\hellopuppets\HelloPuppetsQuest` — early 2018.4.10f1 scaffold with decompiled C# (Scripts/Game, Scripts/Firstpass), 17 managed DLLs, `Assets/Editor/AutoOpenScene.cs`.
 
+- **Android Build Support module installed** into `C:\boneworks-quest\Unity\2018.4.27f1\Editor\Data\PlaybackEngines\AndroidPlayer` (Variations: il2cpp, mono; gradle 5.1.1 bundled; OpenJDK folder present but empty → need JDK 8).
+- **AssetRipper project fully on C:** `C:\boneworks-quest\hellopuppets\Project` (14,772 files, 8 scenes).
+- **Unity 2018.4.27f1 opened the project** on `RileysLab.unity` (AutoOpenScene marker); first import/compile in progress (hashing 6,284 assets).
+- **GitHub progress repo live:** https://github.com/swizzler-coder/Hello-puppets-quest-3-3s-port (docs + Ghidra scripts only).
+
 ## In progress / next
-1. Finish Robocopy move of AssetRipper project to C:; open `RileysLab.unity` in Unity 2018.4.27f1 (AutoOpenScene marker written).
+1. Wait for Unity first import; check compile errors and the scene view.
 2. Install **Android Build Support** module for 2018.4.27f1 into `C:\boneworks-quest\Unity\2018.4.27f1` (UAC), then point JdkPath at module's OpenJDK 8 (or valid JDK).
 3. First compile: expect errors from dropped/obsolete APIs; apply Quest patch list from analysis:
    - `TBOculusSettings.GetOculusMobileVersion()` recognize Quest 3S (or default Quest 2 path) so control type isn't `None`
