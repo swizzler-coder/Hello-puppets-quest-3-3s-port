@@ -69,7 +69,44 @@ Target: Quest 3S (Snapdragon XR2 Gen 2, Android arm64).
 ## Hardware / tool paths (C:)
 - Unity 2018.4.27f1: `C:\boneworks-quest\Unity\2018.4.27f1\Editor\Unity.exe`
 - Unity 2018.4.10f1 (parked BONEWORKS): moving to `C:\boneworks-quest\Unity\2018.4.10f1`
-- Android SDK: `C:\asdk`; NDK: `C:\boneworks-quest\AndroidNDK\android-ndk-r19c`
+- Android SDK: `C:\asdk` (platform-tools, build-tools 28.0.3, legacy SDK Tools r25.2.5); NDK: `C:\boneworks-quest\AndroidNDK\android-ndk-r16b` (Unity 2018.4 rejects r19c); JDK8: `C:\boneworks-quest\tools\jdk8\jdk8u514-b01`
 - Game project: `C:\boneworks-quest\hellopuppets\Project`
 - Decompiled C#: `C:\boneworks-quest\hellopuppets\decomp` (after move)
 - Installers: `C:\boneworks-quest\hellopuppets\installers` + `C:\boneworks-quest\installers`
+
+## Quest 3S runtime testing (Dec 23)
+
+Device: Quest 3S `340YC20G8C0394` (`panther`), Developer Mode + USB debugging enabled, `C:\asdk\platform-tools\adb.exe`.
+Package: `com.otherworld.puppets.quest` / `com.unity3d.player.UnityPlayerActivity`. APK: `C:\boneworks-quest\hellopuppets\build\HelloPuppetsQuest.apk`.
+
+### Build #9 first boot (19:55)
+- Installed + launched OK: Oculus XR initialized (multiview), `TButt Platform: OculusMobile`, `TButt HMD: OculusQuest`, hand controllers bound, 72 FPS, renderscale 1.2, FFR Medium.
+- Logo scene ran through its `LogoSceneManager.IntroRoutine` (18s logo, voicemail, fade out, additive load of MainMenu, fade in).
+- Symptom: after the logo the world was a black void with only the `HelloPuppets_Logo` sprite visible.
+
+### Build #10 — shader fix (20:39, `result=Succeeded`, 11m38s)
+Root cause of the dark world found: **every custom shader AssetRipper exported was a dummy stub** (`//DummyShaderTextExporter`, unlit single-pass `_MainTex * _Color`) — world `Custom/Standard_Puppets` (358 mats), `Custom/Unlit_Puppets` (27), `Custom/Hands/Diffuse` (16), the TButt screen fade, and all `TMP_*` TextMeshPro shaders (only their Properties block survived).
+Fixes applied:
+- `Custom/Standard_Puppets.shader` ← real Unity 2018.4 built-in `Standard.shader` (surface shader, keeps lightmaps/normal maps/keywords).
+- `Custom/Unlit_Puppets.shader`, `Custom/Hands/Diffuse.shader`, `TButt/UI/Unlit Transparent Color.shader` rewritten for real (unlit CG / Standard surface / overlay alpha blend).
+- Restored real TextMeshPro **1.3.0** `TMP_*.shader` + `TMPro*.cginc` from Unity's official `com.unity.textmeshpro` package (`TMP Essential Resources.unitypackage`); names match originals.
+- Result: lobby / Mortimer's Handeemen stage now renders with `Mortimer` puppet, scout puppet, curtains and neon sign.
+- Lighting still wrong (very dark, flat): baked lightmaps were imported as desktop **BC6H (24) / BC7 (25)** `.texture2D` assets — not sampleable on Adreno GLES3.
+
+### Build #11 — lightmap fix (in progress)
+- Exported the real lightmaps from original `Puppets_Data` with `AssetStudioModCLI` (`--filter-by-name Lightmap --image-format png`, 110 PNGs, 7 scene sets + 36 Resources stage/teaparty maps).
+- `scripts/fix_lightmaps.ps1`: replaced all **74** `.texture2D` lightmap assets in `Assets/_Scenes/Final/*` with PNG + TextureImporter metas keeping the original GUIDs (LightingData.asset refs stay valid), lightmap/non-sRGB/clamp settings.
+- `_comp_dir*` kept as linear data; `_comp_light*` gamma-lifted (gamma 2.2 curve) because the original project is Gamma-space dLDR.
+- Project switched to **Linear** color space (`ProjectSettings.asset: m_ActiveColorSpace: 1`) so Unity 2018.4 does not double-decode the lightmaps to dLDR on mobile; lighting intensity uses linear light units.
+- Rebuild #11 running → install + verify brightness against the reference walkthrough (The Game Archivist, YouTube `SF4EW7EtALs`).
+
+### Known remaining issues
+- Every frame on device: `E/Unity: OPENGL NATIVE PLUG-IN ERROR: GL_INVALID_OPERATION: Operation illegal in current state` (`GfxDeviceGLES.cpp Line: 340`) at ~72/s. Rendering works. Ruled out: `TBScreenFade` (disabled after fade), `MirzaPostProcessing` (unreferenced), `ShaderOneManager` (only sets shader globals).
+- Startup: `Unable to find libAudioPluginOculusSpatializer` (the arm64 `.so` is in the APK and valid ELF; script uses `[DllImport("AudioPluginOculusSpatializer")]`). Benign so far.
+- `W/Unity: VR rendering requires one of the following device types: (Direct3D11, Direct3D12)` from `OVRManager.InitOVRManager()` — desktop-only warning, harmless.
+- Build-time only: Easy Decal fallback shader `Transparent` missing (not fatal).
+
+### Tooling added
+- `C:\boneworks-quest\tools\yt-dlp.exe`, `C:\boneworks-quest\tools\ffmpeg\bin\ffmpeg.exe` (reference video frame grabs in `C:\boneworks-quest\logs\ga_hello_puppets`).
+- `C:\boneworks-quest\scripts\fix_lightmaps.ps1`, `dump_scene_hierarchy.ps1`; Editor-only `Assets\Editor\ShaderCheck.cs`.
+- AssetStudioModCLI works at `C:\boneworks-quest\tools\AssetStudioModCLI472\AssetStudioModCLI.exe` (.NET Framework build; the net10 one lacks its runtime).
