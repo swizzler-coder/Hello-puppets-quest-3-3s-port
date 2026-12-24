@@ -33,8 +33,18 @@ Target: Quest 3S (Snapdragon XR2 Gen 2, Android arm64).
 - **Unity 2018.4.27f1 opened the project** on `RileysLab.unity` (AutoOpenScene marker); first import/compile in progress (hashing 6,284 assets).
 - **GitHub progress repo live:** https://github.com/swizzler-coder/Hello-puppets-quest-3-3s-port (docs + Ghidra scripts only).
 
+- **Unity 2018.4.27f1 import + compile COMPLETE on Windows editor** (headless batch, 16,760 log lines, exit 0, **0 `error CS`**): `Library/ScriptAssemblies/Assembly-CSharp.dll` 1,756 KB built from the 1,055 decompiled scripts + 183 firstpass scripts + 20 managed DLLs.
+- **JdkPath** set to Temurin JDK 8 (`C:\boneworks-quest\tools\jdk8\jdk8u514-b01`).
+- **Oculus Android natives staged & copied** into `Project\Assets\Plugins\Android\` (from Oculus Integration v35.0, `quest_patches\android_plugins\`, guide `ANDROID_PLUGINS_APPLY.md`):
+  - `OVRPlugin.aar` (AndroidUniversal, OVRPlugin 1.67.0, arm64 `libOVRPlugin.so` + `libvrapi.so`; all 212 `ovrp_*` entry points the 1.52 managed wrapper calls exist)
+  - `libs\arm64-v8a\libOVRLipSync.so` (10.3 MB), `libs\arm64-v8a\libAudioPluginOculusSpatializer.so` (5.5 MB)
+  - Managed side kept as-is (`Oculus.VR.dll` 1.52.0); no v35 scripts imported (would duplicate types). Dropped on purpose: platform loader, avatar loader, VoiceMod (no Android lib in v35; unused).
+- **Editor build script added:** `Project\Assets\Editor\QuestBuild.cs` — switches to Android, sets IL2CPP + ARM64 (required for 64-bit in 2018.4) + min SDK 23 + GLES3 + Virtual Reality Supported with Oculus SDK + bundle id `com.otherworld.puppets.quest`, builds 8 scenes to `C:\boneworks-quest\hellopuppets\build\HelloPuppetsQuest.apk`.
+
 ## In progress / next
-1. Wait for Unity first import; check compile errors and the scene view.
+1. First Android build running headless (`logs\hp_android_build.log`): Android platform reimport (texture recompression) → IL2CPP compile → Gradle APK. Expect first Android-only compile errors / IL2CPP issues to fix.
+2. Verify merged `AndroidManifest.xml` has `com.oculus.intent.category.VR` + `android.hardware.vr.headtracking`; add `quest_patches\android_plugins\optional\AndroidManifest.xml` only if missing.
+3. Once `HelloPuppetsQuest.apk` exists: stop (per Kai), then sideload later with `adb install` when Quest 3S is plugged in.
 2. Install **Android Build Support** module for 2018.4.27f1 into `C:\boneworks-quest\Unity\2018.4.27f1` (UAC), then point JdkPath at module's OpenJDK 8 (or valid JDK).
 3. First compile: expect errors from dropped/obsolete APIs; apply Quest patch list from analysis:
    - `TBOculusSettings.GetOculusMobileVersion()` recognize Quest 3S (or default Quest 2 path) so control type isn't `None`
