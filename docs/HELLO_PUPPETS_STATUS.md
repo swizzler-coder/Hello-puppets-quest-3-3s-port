@@ -133,6 +133,10 @@ Fixes applied:
 - Last two build warnings traced to orphaned, unreferenced missing-script assets: `Assets\Resources\OVRPlatformToolSettings.asset` (editor-only OVR platform tool settings) and `Assets\MonoBehaviour\Enemy Control Track.asset` (`m_Script: {fileID: 0}`). Both moved out to `logs\removed_unused_assets\`; build #15 queued to confirm the warning count drops.
 - Multiview note: the Quest build uses Oculus `GL_OVR_multiview` texture-array stereo (`m_StereoRenderingPath: 1`); Unity 2018.4 Multiview + GLES3 is a known source of per-frame `GL_INVALID_OPERATION` spam, with Single Pass reported to fix it on Quest. Not yet tested (would require disabling Oculus multiview / switching stereo path).
 
+### Build #15 / #16 — warning count down to 2, then timeline cleanup
+- Build #15 (23:11, Succeeded, errors=0, **warnings=2**, 11m09s, APK 695,546,234 bytes): both missing-script warnings gone. Remaining logged warning: `Empty track found while loading timeline. It will be removed.` when opening `Stage.unity` — caused by `StorageRoomTimeline.playable` keeping a dangling `m_Tracks` reference to the removed `Enemy Control Track.asset` (`guid 1f0c42771616d4142b3f355ece61d11e`).
+- Removed that single dangling reference (backup: `logs\removed_unused_assets\StorageRoomTimeline.playable.bak`). Build #16 queued (local only, no headset installs).
+
 ### Build #13 — Linear experiment + warnings cleanup (22:31, **Succeeded, errors=0, warnings=3**, 11m59s, APK 686 MB)
 Lighting diagnosis (editor GPU render tests, `Assets\Editor\LightDiagRender.cs`, start pose, same lobby view as PCVR reference frames):
 - Gamma + raw linear lightmap PNGs → avg rgb 19,16,12 (brick 29,21,14) — matches original *desktop* exe spawn corner (16,13,7) but is **2–3× darker** than the PCVR capture (PC29 brick 56,46,33, pillar 56,54,38, floor 33,34,27; avg ~45,37,25).
