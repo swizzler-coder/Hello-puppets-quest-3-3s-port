@@ -50,12 +50,14 @@ Target: Quest 3S (Snapdragon XR2 Gen 2, Android arm64).
   - `C:\asdk\tools` replaced with legacy Android SDK Tools **r25.2.5** (with `Pkg.Revision` bumped to 26.1.1) because 2018.4's `sdktools.jar` calls the legacy `android` command; modern cmdline-tools fails with `Invalid command android`.
   - `QuestBuild.Configure()` now also sets `EditorPrefs` `AndroidSdkRoot` / `AndroidNdkRoot` / `AndroidNDKRoot` / `JdkPath`.
 
+- **NDK r16b** (`16.1.4479499`) extracted to `C:\boneworks-quest\AndroidNDK\android-ndk-r16b`; Unity 2018.4 rejects r19c ("Unable to locate Android NDK") and accepts r16b.
+- **FIRST APK BUILT** (build #8, `result=Succeeded errors=0`, 15m45s): `C:\boneworks-quest\hellopuppets\build\HelloPuppetsQuest.apk` — 0.65 GB, package `com.otherworld.puppets.quest` v1.3-quest (code 13), minSdk 23 / targetSdk 28, arm64-v8a native libs: `libil2cpp.so`, `libunity.so`, `libmain.so`, `libOVRPlugin.so`, `libvrapi.so`, `libOVRLipSync.so`, `libAudioPluginOculusSpatializer.so`.
+- **Manifest gap found in APK #1:** Unity 2018.4's Oculus provider did NOT inject `com.oculus.intent.category.VR` or `android.hardware.vr.headtracking` (only LAUNCHER) → app would boot in 2D theater mode. Fixed with custom main manifest `Project\Assets\Plugins\Android\AndroidManifest.xml` (VR category, headtracking feature, focusaware, `supportedDevices=quest|quest2|quest3|quest3s`); **rebuild #9 running** to bake it in.
+
 ## In progress / next
-1. Android build attempts 1-6 got past compile and SDK detection; current blocker is **NDK detection** ("Unable to locate Android NDK" with r19c) — downloading **NDK r16b** (Unity 2018.4's supported NDK) and pointing the editor at it.
-2. Then: IL2CPP compile → Gradle → signed debug APK expected at `C:\boneworks-quest\hellopuppets\build\HelloPuppetsQuest.apk`.
-3. Verify merged `AndroidManifest.xml` has `com.oculus.intent.category.VR` + `android.hardware.vr.headtracking`; add `quest_patches\android_plugins\optional\AndroidManifest.xml` only if missing.
-4. Note: Android reimport logged `FSBTool ERROR: Failed decoding audio clip` on some WAVs — check those clips in the APK later.
-5. Once `HelloPuppetsQuest.apk` exists: stop (per Kai), then sideload later with `adb install` when Quest 3S is plugged in.
+1. Build #9 (manifest fix) → verify `aapt dump xmltree` shows VR category + headtracking.
+2. **STOP once APK #9 is verified** (per Kai). Sideload later with `adb install -r HelloPuppetsQuest.apk` when Quest 3S is connected (Developer Mode + USB debugging).
+3. Known follow-ups for next session: some WAVs logged `FSBTool ERROR: Failed decoding audio clip` during Android reimport; `Oculus.Platform` / VoiceMod / SteamVR unused paths; test boot on device and fix runtime issues scene by scene.
 2. Install **Android Build Support** module for 2018.4.27f1 into `C:\boneworks-quest\Unity\2018.4.27f1` (UAC), then point JdkPath at module's OpenJDK 8 (or valid JDK).
 3. First compile: expect errors from dropped/obsolete APIs; apply Quest patch list from analysis:
    - `TBOculusSettings.GetOculusMobileVersion()` recognize Quest 3S (or default Quest 2 path) so control type isn't `None`
