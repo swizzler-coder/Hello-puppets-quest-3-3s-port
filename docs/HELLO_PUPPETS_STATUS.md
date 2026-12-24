@@ -119,7 +119,21 @@ Fixes applied:
 - `C:\boneworks-quest\scripts\fix_lightmaps.ps1`, `dump_scene_hierarchy.ps1`; Editor-only `Assets\Editor\ShaderCheck.cs`.
 - AssetStudioModCLI works at `C:\boneworks-quest\tools\AssetStudioModCLI472\AssetStudioModCLI.exe` (.NET Framework build; the net10 one lacks its runtime).
 
-### Build #13 — PCVR-accurate brightness + warnings cleanup (22:31, **Succeeded, errors=0, warnings=3**, 11m59s, APK 686 MB)
+### Build #13 device test (installed 22:39) — Linear color space rejected on device
+- Installed on Quest 3S (`340YC20G8C0394`), booted to MainMenu, hands + TV + red carpet lit but **the whole room was near-black** (screenshot `quest_screen13b.png`): on Android GLES3 the Linear-project lighting path does **not** reproduce the desktop-editor `diag_linear` render. Linear color space config is abandoned.
+- GL error still present: 2472 × `GL_INVALID_OPERATION` in 50 s (~72/s, once per frame) → `m_TargetEye: 0` on render-texture cameras did not fix it.
+- On-device logcat: `Created eye textures with a "texture array" layout. The "multiview" stereo mode will be used.` (project `m_StereoRenderingPath: 1`).
+
+### Build #14 — Gamma color space + sRGB-encoded lightmaps (the shipping fix)
+- `ProjectSettings.asset`: `m_ActiveColorSpace: 0` (Gamma, matches original PC build).
+- `scripts\lm_apply.py` now re-encodes every scene's `comp_light` PNG from the raw linear backup via **sRGB gamma encode only** (no 0.5 scale); `comp_dir` PNGs stay raw linear RGBA direction data. Applied to all 7 scenes (Credits 5, MainMenu 4, MeatLocker 4, RileysLab 6, RoscoChase 9, Stage 4, TeaParty 5) and the 18 `Resources/lightmaps` light PNGs (`scripts\lm_encode_resources.py`).
+- `Custom_Standard_Puppets.shader`: ForwardBase/ForwardAdd `DecodeLightmap(c) = c.rgb` (identity) so Android's mobile dLDR/RGBM paths cannot alter the gamma-encoded lightmap.
+- Editor calibration, Gamma, start pose (`diag_gamma_enc.jpg`): avg **38,32,24** / brick **59,42,29** / pillar **68,68,56** / floor **39,38,28** / cart 17,18,18 → closely matches PC29 (avg 45,37,25; brick 56,46,33; pillar 56,54,38; floor 33,34,27) and avoids the over-saturated `diag_linear` look (brick 72,50,31; pillar 83,84,67).
+- Build #14 result: **Succeeded, errors=0, warnings=3**, 13m13s, APK 695,546,666 bytes (23:00). Not installed on the headset (per request to stop device installs).
+- Last two build warnings traced to orphaned, unreferenced missing-script assets: `Assets\Resources\OVRPlatformToolSettings.asset` (editor-only OVR platform tool settings) and `Assets\MonoBehaviour\Enemy Control Track.asset` (`m_Script: {fileID: 0}`). Both moved out to `logs\removed_unused_assets\`; build #15 queued to confirm the warning count drops.
+- Multiview note: the Quest build uses Oculus `GL_OVR_multiview` texture-array stereo (`m_StereoRenderingPath: 1`); Unity 2018.4 Multiview + GLES3 is a known source of per-frame `GL_INVALID_OPERATION` spam, with Single Pass reported to fix it on Quest. Not yet tested (would require disabling Oculus multiview / switching stereo path).
+
+### Build #13 — Linear experiment + warnings cleanup (22:31, **Succeeded, errors=0, warnings=3**, 11m59s, APK 686 MB)
 Lighting diagnosis (editor GPU render tests, `Assets\Editor\LightDiagRender.cs`, start pose, same lobby view as PCVR reference frames):
 - Gamma + raw linear lightmap PNGs → avg rgb 19,16,12 (brick 29,21,14) — matches original *desktop* exe spawn corner (16,13,7) but is **2–3× darker** than the PCVR capture (PC29 brick 56,46,33, pillar 56,54,38, floor 33,34,27; avg ~45,37,25).
 - **Linear color space + raw linear lightmap PNGs** → avg **44,37,25**; brick 72,50,31; pillar 83,84,67; floor 47,46,34. This matches the PCVR video, and is now the shipping configuration (`ProjectSettings.asset: m_ActiveColorSpace: 1`).
