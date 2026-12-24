@@ -93,12 +93,19 @@ Fixes applied:
 - Result: lobby / Mortimer's Handeemen stage now renders with `Mortimer` puppet, scout puppet, curtains and neon sign.
 - Lighting still wrong (very dark, flat): baked lightmaps were imported as desktop **BC6H (24) / BC7 (25)** `.texture2D` assets — not sampleable on Adreno GLES3.
 
-### Build #11 — lightmap fix (in progress)
+### Build #11 — lightmap fix, first attempt (21:06, Succeeded, 16m30s, APK 489 MB, errors=370)
 - Exported the real lightmaps from original `Puppets_Data` with `AssetStudioModCLI` (`--filter-by-name Lightmap --image-format png`, 110 PNGs, 7 scene sets + 36 Resources stage/teaparty maps).
-- `scripts/fix_lightmaps.ps1`: replaced all **74** `.texture2D` lightmap assets in `Assets/_Scenes/Final/*` with PNG + TextureImporter metas keeping the original GUIDs (LightingData.asset refs stay valid), lightmap/non-sRGB/clamp settings.
-- `_comp_dir*` kept as linear data; `_comp_light*` gamma-lifted (gamma 2.2 curve) because the original project is Gamma-space dLDR.
-- Project switched to **Linear** color space (`ProjectSettings.asset: m_ActiveColorSpace: 1`) so Unity 2018.4 does not double-decode the lightmaps to dLDR on mobile; lighting intensity uses linear light units.
-- Rebuild #11 running → install + verify brightness against the reference walkthrough (The Game Archivist, YouTube `SF4EW7EtALs`).
+- `scripts/fix_lightmaps.ps1`: replaced all **74** `.texture2D` lightmap assets in `Assets/_Scenes/Final/*` with PNG + TextureImporter metas keeping the original GUIDs (LightingData.asset refs stay valid).
+- **Mistake**: switched project to Linear color space. That broke loading: `LightingData.asset` references lightmaps as `{fileID: 2800000, guid: …, type: 2}` (native Texture2D); a PNG-imported texture is `type: 3`, so all refs read as missing (`Unknown error occurred while loading '...Lightmap-0_comp_light.png'`, 370 errors).
+
+### Build #12 — correct lightmap fix (21:21, **Succeeded, errors=0**, warnings=135, 10m32s, APK 526 MB)
+- `LightingData.asset` reference type patched `type: 2` → `type: 3` for all 74 PNG lightmap refs across the 7 scenes.
+- Color space reverted to **Gamma** (`m_ActiveColorSpace: 0`) to match the original PC Unity 2018.4 build (linear HDR lightmaps + Gamma pipeline is what the original game does; pixel output = lightmap linear × albedo^(2.2)).
+- Lightmap PNGs re-copied **raw** from the original decode (linear HDR lightmap data; no gamma lift — Unity 2018.4 will encode level-24/25 lightmaps to dLDR ×2 on mobile, giving rendered = 2 × linear data, same as PCVR after gamma output).
+- `csc.rsp` added (`-nowarn:0649,0414,0219,0618,0162,0108,0252,1522,0612`) → **all 2,029 C# compile warnings gone**.
+- Easy Decal shaders rewritten (real vertex-alpha premultiplied decal), OVR MR camera-frame shader fallback fixed (`Alpha-Diffuse` → `Diffuse`), no missing-fallback warnings.
+- Remaining build warnings (135): 127× TMP font asset missing Underline/Ellipsis glyphs (TMP 1.3.0 check, cosmetic), 2× Unity mobile quality hints, 6× `Lighting data asset 'LightingData' is inconsistent …` during asset import.
+- APK written: `C:\boneworks-quest\hellopuppets\build\HelloPuppetsQuest.apk` (526 MB). Not yet installed — Quest battery was dead at 21:22.
 
 ### Known remaining issues
 - Every frame on device: `E/Unity: OPENGL NATIVE PLUG-IN ERROR: GL_INVALID_OPERATION: Operation illegal in current state` (`GfxDeviceGLES.cpp Line: 340`) at ~72/s. Rendering works. Ruled out: `TBScreenFade` (disabled after fade), `MirzaPostProcessing` (unreferenced), `ShaderOneManager` (only sets shader globals).
