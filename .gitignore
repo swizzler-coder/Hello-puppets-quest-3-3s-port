@@ -1,0 +1,5 @@
+# No build artifacts or local logs in the progress repo
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
